@@ -17,6 +17,7 @@ Trusted: reads git objects only, never runs or parses pull request content.
                                                          path "-" when not provable; parent empty when the answer
                                                          may change (it is not cached); cache rows "head parent path"
                                                          spare the objects, and are checked against main again
+  batch_heads.py files <git> <graph> <main> <pr> <head>  the merger's files.json for one head, or exit 1
 """
 import json
 import os
@@ -188,11 +189,25 @@ def list_open(refs_path, repo, pages=int(os.environ.get("HEAD_LIST_PAGES", "80")
         cursor = page["pageInfo"]["endCursor"]
 
 
+def files(repo, graph, main, pr, head):
+    if not (pr.isdigit() and OID.fullmatch(head)):
+        sys.exit(1)
+    reach = ancestors(graph, main)
+    if reach is None:
+        sys.exit(1)
+    parent, path, _, _ = judge(repo, head, raw_parents(repo, [head]).get(head), reach, main_files(repo, main))
+    if path == "-":
+        sys.exit(1)
+    json.dump([{"filename": path, "status": "added"}], sys.stdout)
+
+
 if __name__ == "__main__":
     mode, *args = sys.argv[1:]
     if mode == "open":
         list_open(*args)
     elif mode == "describe":
         describe(*args)
+    elif mode == "files":
+        files(*args)
     else:
         sys.exit(2)

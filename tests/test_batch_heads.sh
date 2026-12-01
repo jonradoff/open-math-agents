@@ -2,7 +2,7 @@
 # Pull requests GitHub gave no merge ref (tools/batch_heads.py, .github/batch-head-routes): the census describes them
 # from their head (exactly one parent that main contains, exactly one added file, not on main), caches each head, and
 # routes only those; the owning shard proves it again and checks the head in place of the merge commit, with the same
-# file and verdict path as through a merge ref.
+# file and verdict path as through a merge ref; the merger's one-file re-check (verdict_one.sh head_files) agrees.
 # Everything else (file on main, two paths, a changed or deleted file, a rename, two parents, more commits, unrelated
 # history, a parent older than the graph) is not described and waits for its merge ref, as today.
 set -euo pipefail
@@ -139,4 +139,13 @@ H101=$(H 101); g update-ref refs/pull/101/head "$(H 103)"; [[ -z $(shard "$owner
 g rm -q .github/batch-head-routes; g commit -qm off; [[ -z $(shard "$owner") ]]
 ! grep -q "^101 " "$T/s$owner-bc/open.txt"; g reset -q --hard "$MAIN"
 
-echo "batch heads: census listing, describe, cache and re-check against main; owner-only fetch, the same prepare as the merge; every fallback passed."
+# --- the merger: verdict_one.sh's one-file re-check from the head -----------------------------------------------------
+source <(sed -n '/^head_files() {/,/^}/p' "$repo/tools/verdict_one.sh")
+merger() {  # $1 pr: prints files.json, or fails
+  local work="$T/merger/work_1"; rm -rf "$T/merger"; mkdir -p "$work"
+  git clone -q --depth 1 "file://$src" "$work/base"; cp -r "$work/base" "$T/merger/base"
+  ( cd "$work"; export GITHUB_WORKSPACE="$T/merger" PR=$1 HEAD_SHA; HEAD_SHA=$(H "$1"); head_files && cat files.json )
+}
+[[ $(merger 101) == '[{"filename": "proofs/new.lean", "status": "added"}]' ]]
+for pr in 102 103 104 105 106 107 108 109; do ! merger "$pr" > /dev/null 2>&1 || { echo "merger described #$pr"; exit 1; }; done
+echo "batch heads: census listing, describe, cache and re-check against main; owner-only fetch, the same prepare as the merge; merger re-check; every fallback passed."

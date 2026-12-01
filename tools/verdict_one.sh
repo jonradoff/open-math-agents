@@ -96,6 +96,29 @@ if jq -e '(.title // "") | test("^\\s*\\[infra\\]"; "i")' pr.json >/dev/null; th
 fi
 # The changed files and the checked file come from git (GitHub's merge ref of the pull request), which does not use
 # the API budget; the API is the fallback when the merge ref is missing or not at the checked commit.
+# No usable merge ref (GitHub has not computed this pull request's test merge, or computed it before this head) and
+# .github/batch-head-routes on main: the same one-file rule from the head instead (tools/batch_heads.py: one parent
+# that main contains, exactly one added file, not on main: the diff GitHub's merge into main would show). Anything else
+# goes on to the API as before. The graph of main's commits (no trees) is shared by the slots.
+head_files() {
+  local graph="${GITHUB_WORKSPACE:-$PWD}/head-graph.git" config main
+  [[ -r ${GITHUB_WORKSPACE:-}/base/.github/batch-head-routes ]] || return 1
+  git -C base fetch -q --no-tags --depth 2 origin "refs/pull/$PR/head" 2>/dev/null &&
+    [[ $(git -C base rev-parse FETCH_HEAD 2>/dev/null) == "$HEAD_SHA" ]] &&
+    git -C base fetch -q --no-tags --depth 1 origin main 2>/dev/null && main=$(git -C base rev-parse FETCH_HEAD) || return 1
+  config=$(git -C base rev-parse --path-format=absolute --git-path config) || return 1
+  ( flock -w 60 9 || exit 1
+    if [[ ! -d $graph ]]; then
+      git init -q --bare "$graph" && git -C "$graph" config remote.origin.promisor true &&
+        git -C "$graph" config remote.origin.partialclonefilter tree:0 || exit 1
+    fi
+    git -C "$graph" cat-file -e "$main^{commit}" 2>/dev/null ||
+      timeout 60 git --git-dir="$graph" -c include.path="$config" fetch -q --no-tags --filter=tree:0 \
+        --depth "${HEAD_GRAPH_DEPTH:-20000}" origin "$main"
+  ) 9> "$graph.lock" || return 1
+  python3 -I base/tools/batch_heads.py files base "$graph" "$main" "$PR" "$HEAD_SHA" > head-files.json || return 1
+  mv head-files.json files.json && echo "$main" > mergebase.txt
+}
 GITREF=0
 if [[ -n ${GITHUB_WORKSPACE:-} && -r "$GITHUB_WORKSPACE/base/.github/merger-rejected-diff" ]] &&
     PR="$PR" bash base/tools/rejected_diff.sh > files.json; then
@@ -110,6 +133,8 @@ rows = [l.rstrip("\n").split("\t") for l in open("names.txt") if l.strip()]
 json.dump([{"filename": r[-1], "status": st.get(r[0][0], r[0])} for r in rows], open("files.json", "w"))'
   git -C base rev-parse FETCH_HEAD^1 > mergebase.txt   # main as GitHub merged it (parent shas kept: later fetches move FETCH_HEAD)
   GITREF=1
+elif head_files; then
+  tick headref; GITREF=1
 else
   gh api "repos/$REPO/pulls/$PR/files" > files.json
 fi
