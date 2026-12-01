@@ -1,0 +1,4 @@
+# While this file is on main, an open pull request that GitHub gave no merge ref (it has not computed the test merge)
+# is described from its head instead (tools/batch_heads.py): the census routes it and its batch shard checks it with
+# the head in place of the merge commit. Pull requests with a merge ref are untouched. Delete this file (one commit)
+# to go back. Read by tools/batch_check.sh (census and shards).

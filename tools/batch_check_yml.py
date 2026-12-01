@@ -42,6 +42,7 @@ on:
 permissions:
   contents: read
   actions: read   # the census: the previous run's artifacts and check-proof's rejections
+  pull-requests: read   # the census: open pull requests GitHub gave no merge ref (tools/batch_heads.py)
 concurrency:
   group: batch-check
   cancel-in-progress: false
