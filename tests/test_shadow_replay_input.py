@@ -88,6 +88,11 @@ class ReplayInputTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "incomplete file list"):
             replay.submitted_paths("owner/repo", row)
 
+    def test_legacy_dates_and_offset_timestamps(self):
+        for value in ("2026-11-29", "2026-11-29T00:00:00", "2026-11-29T00:00:00Z",
+                      "2026-11-28T18:00:00-06:00"):
+            self.assertEqual(replay.parse_time(value), START)
+
     def test_search_pagination_and_inclusive_split(self):
         result = lambda rows, count, cursor=None: {"search": dict(page(rows, cursor), issueCount=count)}
         responses = [result([], 1001), result([{"number": 1}], 2, "next"),

@@ -40,6 +40,13 @@ def graphql(document, **variables):
     raise RuntimeError(result.stderr.strip() or "GitHub query failed")
 
 
+def parse_time(value):
+    value = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if value.tzinfo is None:  # The original CLI accepts dates and interprets naive times as UTC.
+        value = value.replace(tzinfo=dt.timezone.utc)
+    return value.astimezone(dt.timezone.utc).replace(microsecond=0)
+
+
 def timestamp(value):
     return value.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -73,6 +80,8 @@ def pull_requests(repo, start, end):
 def submitted_paths(repo, pr):
     number = pr["number"]
     page = pr["files"]
+    if page is None:
+        raise ValueError(f"missing file list for PR #{number}")
     files = []
     while True:
         files.extend(page["nodes"])
@@ -132,8 +141,7 @@ def collect(repo, start, end, output):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit("usage: tools/shadow_replay_input.sh <from> <to> (ISO timestamps)")
-    start, end = (dt.datetime.fromisoformat(arg.replace("Z", "+00:00")) for arg in sys.argv[1:])
-    if any(t.tzinfo is None for t in (start, end)) or start > end:
-        sys.exit("expected an ordered time range with UTC offsets")
-    start, end = (t.astimezone(dt.timezone.utc).replace(microsecond=0) for t in (start, end))
+    start, end = map(parse_time, sys.argv[1:])
+    if start > end:
+        sys.exit("the start of the time range must precede its end")
     collect(os.environ.get("REPO", "lefttosolve2/open-math-agents"), start, end, sys.stdout)
