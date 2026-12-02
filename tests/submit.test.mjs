@@ -331,6 +331,10 @@ test("queue reports and credit states are validated", () => {
     [{ seq: 1, credit: "held", due: "2026-12-03T00:00:00.000Z" }, { seq: 3, credit: "ok" }]);
 });
 
+test("historical replay input includes merged submissions at their recorded revision", () => {
+  execFileSync("python3", ["-I", "tests/test_shadow_replay_input.py"]);
+});
+
 test("the shadow run: past submissions through the door's checks, counted", () => {
   const f = join(dir, "replay.jsonl");
   const big = "x".repeat(LIMITS.fileBytes + 1);
