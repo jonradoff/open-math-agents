@@ -76,9 +76,9 @@ def IsRegularIcosahedron (P : Set E3) : Prop :=
 
 /-- Every convex polyhedron whose facets are equilateral triangles of a common side length `s`,
 with exactly five facets at each vertex, is a regular icosahedron. -/
-theorem main (P : Set E3) (hP : IsConvexPolyhedron P) (s : ℝ)
-    (hface : ∀ F, IsFacet P F → IsEquilateralTriangle F s)
-    (hdeg : ∀ v ∈ Set.extremePoints ℝ P, {F | IsFacet P F ∧ v ∈ F}.ncard = 5) :
+theorem main : ∀ (P : Set E3), IsConvexPolyhedron P → ∀ (s : ℝ),
+    (∀ F, IsFacet P F → IsEquilateralTriangle F s) →
+    (∀ v ∈ Set.extremePoints ℝ P, {F | IsFacet P F ∧ v ∈ F}.ncard = 5) →
     IsRegularIcosahedron P := by
   sorry
 
